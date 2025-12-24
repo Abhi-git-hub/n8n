@@ -488,6 +488,22 @@ export class ExecutionService {
 		};
 	}
 
+	async stopMany(query: ExecutionSummaries.StopExecutionFilterQuery, sharedWorkflowIds: string[]) {
+		const ids = await this.executionRepository.findByStopExecutionsFilter(query);
+		let stopped = 0;
+		for (const id of ids) {
+			try {
+				await this.stop(id.id, sharedWorkflowIds);
+				this.logger.debug(`Stopped execution ${id.id}`);
+				stopped++;
+			} catch (e) {
+				this.logger.warn(`Failed to stop execution ${id.id}`, { error: e });
+			}
+		}
+
+		return stopped;
+	}
+
 	private assertStoppable(execution: IExecutionResponse) {
 		const STOPPABLE_STATUSES: ExecutionStatus[] = ['new', 'unknown', 'waiting', 'running'];
 

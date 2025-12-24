@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router';
 import WorkflowExecutionsCard from './WorkflowExecutionsCard.vue';
 import WorkflowExecutionsInfoAccordion from './WorkflowExecutionsInfoAccordion.vue';
 import ExecutionsFilter from '../ExecutionsFilter.vue';
-import { VIEWS } from '@/app/constants';
+import { STOP_MANY_EXECUTIONS_MODAL_KEY, VIEWS } from '@/app/constants';
 import type { ExecutionSummary } from 'n8n-workflow';
 import { useExecutionsStore } from '../../executions.store';
 import type { IWorkflowDb } from '@/Interface';
@@ -20,7 +20,9 @@ import { usePageRedirectionHelper } from '@/app/composables/usePageRedirectionHe
 import { useIntersectionObserver } from '@/app/composables/useIntersectionObserver';
 
 import { ElCheckbox } from 'element-plus';
-import { N8nHeading, N8nLoading, N8nText } from '@n8n/design-system';
+import { N8nHeading, N8nButton, N8nLoading, N8nText } from '@n8n/design-system';
+import { useUIStore } from '@/app/stores/ui.store';
+import { useTelemetry } from '@/app/composables/useTelemetry';
 type AutoScrollDeps = { activeExecutionSet: boolean; cardsMounted: boolean; scroll: boolean };
 
 const props = defineProps<{
@@ -36,11 +38,14 @@ const emit = defineEmits<{
 	loadMore: [amount: number];
 	filterUpdated: [filter: ExecutionFilterType];
 	'update:autoRefresh': [boolean];
+	'execution:stopMany': [];
 }>();
 
+const uiStore = useUIStore();
 const route = useRoute();
 const router = useRouter();
 const i18n = useI18n();
+const telemetry = useTelemetry();
 
 const executionsStore = useExecutionsStore();
 const settingsStore = useSettingsStore();
@@ -60,6 +65,10 @@ const { observe: observeForLoadMore } = useIntersectionObserver({
 	threshold: 0.01,
 	onIntersect: () => emit('loadMore', 20),
 });
+
+const hasCancellableExecution = computed(() =>
+	props.executions.find((x) => ['new', 'running', 'waiting'].includes(x.status)),
+);
 
 const workflowPermissions = computed(() => getResourcePermissions(props.workflow?.scopes).workflow);
 
@@ -151,6 +160,11 @@ function onAutoRefreshChange(enabled: string | number | boolean) {
 	emit('update:autoRefresh', boolValue);
 }
 
+function onStopManyExecutions() {
+	telemetry.track('User initiated stop many executions');
+	uiStore.openModal(STOP_MANY_EXECUTIONS_MODAL_KEY);
+}
+
 function scrollToActiveCard(): void {
 	if (
 		executionListRef.value &&
@@ -193,6 +207,13 @@ const goToUpgrade = () => {
 				:concurrency-cap="settingsStore.concurrency"
 				:is-cloud-deployment="settingsStore.isCloudDeployment"
 				@go-to-upgrade="goToUpgrade"
+			/>
+			<N8nButton
+				v-if="hasCancellableExecution"
+				icon="filled-square"
+				square
+				aria-label="Stop Execution"
+				@click="onStopManyExecutions"
 			/>
 		</div>
 		<div :class="$style.controls">
@@ -274,15 +295,15 @@ const goToUpgrade = () => {
 .heading {
 	display: flex;
 	justify-content: space-between;
-	align-items: baseline;
-	padding-right: var(--spacing--lg);
+	align-items: center;
+	padding-right: var(--spacing--md);
 }
 
 .controls {
-	padding: var(--spacing--sm) 0 var(--spacing--xs);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	padding-top: var(--spacing--sm);
 	padding-right: var(--spacing--md);
 
 	button {

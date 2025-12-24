@@ -1223,4 +1223,26 @@ export class ExecutionRepository extends Repository<ExecutionEntity> {
 		// Just return the string data as-is.
 		return data;
 	}
+
+	async findByStopExecutionsFilter(query: ExecutionSummaries.StopExecutionFilterQuery) {
+		const findBy: FindOptionsWhere<ExecutionEntity> = {
+			workflowId: query.workflowId,
+			status: In(query.status ?? []),
+		};
+
+		const startedAtConditions = [
+			query.startedAfter
+				? MoreThanOrEqual(DateUtils.mixedDateToUtcDatetimeString(new Date(query.startedAfter)))
+				: [],
+			query.startedBefore
+				? LessThanOrEqual(DateUtils.mixedDateToUtcDatetimeString(new Date(query.startedBefore)))
+				: [],
+		].flat();
+
+		if (startedAtConditions.length > 0) {
+			findBy.startedAt = And(...startedAtConditions);
+		}
+
+		return await this.findBy(findBy);
+	}
 }
